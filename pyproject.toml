@@ -77,3 +77,10 @@ include = ["myogait*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-v"
+# apply_linear_detrend emits a UserWarning when perspective_corrected is
+# absent.  test_corrections.py exercises the function in isolation so the
+# warning fires by design; we silence it in the test config to keep the
+# output readable.  Real-world usage in cmd_analyze surfaces it as print.
+filterwarnings = [
+    "ignore::UserWarning:myogait.corrections",
+]

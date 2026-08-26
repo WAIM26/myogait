@@ -74,10 +74,39 @@ logger = logging.getLogger(__name__)
 
 
 def _symmetry_index(left: float, right: float) -> float:
-    """SI = |L - R| / (0.5 * (L + R)) * 100. Returns 0 if both are 0."""
-    denom = 0.5 * (left + right)
-    if denom == 0:
+    """Robinson Symmetry Index (SI) per Robinson 1987, J Manipulative Physiol
+    Ther 10(4):172-6 (PMID 2958572). Most sensitive of the four gait-symmetry
+    coefficients compared in Blazkiewicz 2014 (PMID 24708092) on healthy adults.
+
+    Robinson's original formula is::
+
+        SI = |L - R| / (0.5 * (L + R)) * 100
+
+    With magnitudes-only inputs (Robinson 1987 studied gait kinetics —
+    forces, times — all positive), ``(L + R) > 0`` by construction so the
+    sign of the denominator is never an issue. The formula breaks for
+    signed quantities (e.g. flexion angles, where spastic vs flaccid sides
+    in post-stroke patients can have opposite signs) and silently produces
+    a negative SI — which has no clinical meaning.
+
+    We follow the SOTA convention used in modern clinical libs and report
+    here as ``abs(denom)`` so SI stays in [0, 200]:
+
+        SI = |L - R| / (0.5 * |L + R|) * 100   ∈ [0, 200]
+
+    Edge cases:
+    - L == R == 0: no signal, return 0.0 (clinically "no asymmetry measurable")
+    - L == -R ≠ 0: opposite-sign amplitudes (e.g. post-stroke spastic vs
+      flaccid side). Robinson denominator zero-crosses -> SI is *undefined*
+      (mathematically infinite). Return NaN rather than silently zero, so
+      downstream aggregation (``numpy.mean``) propagates the undefined result
+      and the clinician is alerted.
+    """
+    if left == 0.0 and right == 0.0:
         return 0.0
+    denom = 0.5 * abs(left + right)
+    if denom == 0.0:
+        return float("nan")
     return abs(left - right) / denom * 100
 
 

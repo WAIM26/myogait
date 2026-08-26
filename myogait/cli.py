@@ -149,7 +149,20 @@ def cmd_analyze(args):
     if getattr(args, "detrend", False):
         from .corrections import apply_linear_detrend
 
-        data = apply_linear_detrend(data)
+        # apply_linear_detrend raises a UserWarning when perspective
+        # correction has not been applied first (domain rule). Surface it
+        # cleanly to the user without auto-applying perspective — that
+        # would default-enable a correction validated on healthy adults
+        # only. See Iizuka 2026 (PMID 42427911) for the ~10° projection
+        # bias that triggers the warning.
+        import warnings
+        with warnings.catch_warnings(record=True) as ws:
+            warnings.simplefilter("always")
+            data = apply_linear_detrend(data)
+            for w in ws:
+                if issubclass(w.category, UserWarning):
+                    print(f"Warning: {w.message}")
+
         save_json(data, args.json_file)
         print("Detrend: removed linear drift from joint angles "
               "(see corrections module caveats).")

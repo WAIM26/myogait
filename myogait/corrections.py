@@ -271,6 +271,10 @@ def apply_linear_detrend(
 
     Notes
     -----
+    * **Mutates data in place**: the per-frame joint values inside
+      data["angles"]["frames"] are replaced and linear_detrended
+      is set to True.  The returned reference is the same object
+      passed in, returned for fluent chaining.
     * Safe to call once.  If already applied, the function is a no-op.
     * Should be called AFTER perspective correction (``apply_perspective_correction``),
       which removes the frame-by-frame angular effect of perspective;
@@ -283,6 +287,23 @@ def apply_linear_detrend(
     frames = angles.get("frames", [])
     if not frames:
         return data
+
+    # Domain rule: detrend assumes perspective correction has been applied
+    # first.  Without it, raw sagittal angles carry a systematic ~10-11°
+    # projection bias per joint (Iizuka 2026, PMID 42427911).  We do not
+    # auto-apply perspective — that would default-enable a correction
+    # validated on healthy adults only.  Guide, don't filter: warn.
+    if not angles.get("perspective_corrected"):
+        import warnings
+        warnings.warn(
+            "apply_linear_detrend called without perspective correction. "
+            "Sagittal joint angles typically carry a ~10° projection bias "
+            "(Iizuka 2026, doi:10.3389/fspor.2026.1831625, PMID 42427911). "
+            "Run apply_perspective_correction first for tighter detrend. "
+            "Detrend will still run on the raw angles.",
+            UserWarning,
+            stacklevel=1,
+        )
 
     if joints is None:
         joints = ["hip_L", "hip_R", "knee_L", "knee_R",
